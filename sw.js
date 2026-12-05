@@ -1,4 +1,4 @@
-const V='ue-20261205234327';
+const V='ue-20261205233651';
 const CORE=['./','index.html','manifest.webmanifest','ue-192.png','ue-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(K=>Promise.all(K.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
