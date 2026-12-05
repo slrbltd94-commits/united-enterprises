@@ -1,0 +1,37 @@
+// ---------- Firebase: login, live database, offline ----------
+firebase.initializeApp(FBC);
+const FA=firebase.auth(),FDB=firebase.firestore();
+try{FDB.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+let fbUser=null,fbReady=false,fbPend=false,fbErr='',fbStop=null,fbFromCache=true,saveErrFb=0;
+const CACHE={},REC={};
+function hs(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h}
+const RK=r=>r&&typeof r==='object'&&(r.id||r.grp)?String(r.id||r.grp):'h'+(hs(JSON.stringify(r))>>>0);
+const DOCID=(k,id)=>(k+'__'+id).replace(/[\/\s.#$\[\]]/g,'_').slice(0,600);
+const persist=k=>{if(!fbUser||!fbReady||!(k in D))return;const A=D[k]||[],M=REC[k]||(REC[k]=new Map()),used=new Set(),ids=A.map(r=>{let id=DOCID(k,k==='meta'?'0':RK(r)),b=id,n=2;while(used.has(id))id=b+'~'+(n++);used.add(id);return id}),os=ids.map(id=>{const m=M.get(id);return m?m.o:null});
+for(let i=0;i<A.length;i++){if(os[i]!=null)continue;let j=i;while(j<A.length&&os[j]==null)j++;const p=i>0?os[i-1]:null,nx=j<A.length?os[j]:null,c=j-i;for(let t=0;t<c;t++)os[i+t]=p==null&&nx==null?t+1:nx==null?p+1+t:p==null?nx-c+t:p+(nx-p)*(t+1)/(c+1);i=j-1}
+const ops=[];A.forEach((r,i)=>{const j=JSON.stringify(r),h=hs(j),m=M.get(ids[i]);if(j.length>900000){alert('One '+k+' record is too large to save online.');return}if(!m||m.h!==h||m.o!==os[i]){ops.push([ids[i],{k,o:os[i],j}]);M.set(ids[i],{o:os[i],h})}});
+[...M.keys()].forEach(id=>{if(!used.has(id)){ops.push([id,null]);M.delete(id)}});
+for(let s=0;s<ops.length;s+=450){const b=FDB.batch();const ts=firebase.firestore.FieldValue.serverTimestamp();ops.slice(s,s+450).forEach(([id,v])=>b.set(FDB.collection('recs').doc(id),v?{...v,t:ts}:{k,del:true,t:ts}));fbPendCheck();try{gSchedule()}catch(e){}b.commit().catch(e=>{if(!saveErrFb++)alert('Could not save online'+(e&&e.code?' ('+e.code+')':'')+'.');setTimeout(()=>saveErrFb=0,5000)})}};
+function fbApplyDocs(L){const K=new Set();let changed=false;L.forEach(([id,x])=>{x=x||{};const k=x.k;if(!k)return;K.add(k);const C=CACHE[k]||(CACHE[k]=new Map());if(x.del)C.delete(id);else C.set(id,x)});
+K.forEach(k=>{if(!(k in D))return;const arr=[...(CACHE[k]||new Map()).entries()].sort((a,b)=>a[1].o-b[1].o),M=new Map(),nv=[];arr.forEach(([id,x])=>{try{nv.push(JSON.parse(x.j));M.set(id,{o:x.o,h:hs(x.j)})}catch(e){}});REC[k]=M;if(k==='meta'&&!nv.length)return;if(JSON.stringify(D[k])!==JSON.stringify(nv)){D[k]=nv;changed=true}});return changed}
+const tms=x=>x&&x.t&&x.t.toMillis?x.t.toMillis():0;
+function fbPendCheck(){fbPend=true;updFsb();FDB.waitForPendingWrites().then(()=>{fbPend=false;updFsb()}).catch(()=>{})}
+async function fbListen(){if(fbStop){fbStop();fbStop=null}fbReady=false;fbErr='';let maxT=0;
+try{const qs=await FDB.collection('recs').get({source:'cache'});const L=[];qs.forEach(d=>{const x=d.data();L.push([d.id,x]);maxT=Math.max(maxT,tms(x))});fbApplyDocs(L);if(L.length){fbReady=true;try{migPk()}catch(e){}render();gStart()}}catch(e){}
+if(!fbReady)fbScreen('Loading your data…');fbPendCheck();
+const since=firebase.firestore.Timestamp.fromMillis(Math.max(0,maxT-120000));
+fbStop=FDB.collection('recs').where('t','>',since).onSnapshot(qs=>{const L=qs.docChanges().filter(c=>c.type!=='removed').map(c=>[c.doc.id,c.doc.data()]);const ch=fbApplyDocs(L);
+if(!fbReady){if(!qs.metadata.fromCache){fbReady=true;try{migPk()}catch(e){}render();gStart()}return}
+if(ch){if(/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName||'')||!$('#pd').hidden)dirty=true;else{const y=window.scrollY;render();window.scrollTo(0,y)}}else updFsb()},e=>{fbErr=e&&e.code||String(e);fbScreen()})}
+function fbScreen(msg){const u=fbUser;$('#app').innerHTML=`<div style="max-width:380px;margin:12vh auto 0" class="cd"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><img src="${LOGO}" alt="United Enterprises logo" style="width:46px;height:46px;object-fit:contain;background:#fff;border-radius:10px;padding:3px"><div><b style="font-weight:500;font-size:17px">United Enterprises & Co.</b><div class="mu" style="font-size:12px">Ledger, stock and invoices</div></div></div>${
+fbErr==='permission-denied'?`<div class="bn">${esc(u&&u.email||'This account')} does not have access to this data. Sign in with the business Google account.</div><button class="btn" style="width:100%;margin-top:10px" data-a="fbout">Use another Google account</button>`:
+fbErr?`<div class="bn">Could not open the data (${esc(fbErr)}). Check the internet and try again.</div><button class="btn" style="width:100%;margin-top:10px" data-a="fbretry">Try again</button><button class="btn s" style="width:100%;margin-top:8px" data-a="fbout">Sign out</button>`:
+u?`<div class="mu">${esc(msg||'Loading your data…')}</div>${navigator.onLine?'':'<div class="mu" style="margin-top:6px">You are offline. The first sign-in on a device needs internet.</div>'}`:
+`<div class="mu" style="margin-bottom:12px">Sign in with the business Google account to open the app.</div><button class="btn" style="width:100%" data-a="fbin">Sign in with Google</button>${navigator.onLine?'':'<div class="mu" style="margin-top:8px">You are offline. Sign-in needs internet.</div>'}`}</div>`}
+async function fbSignIn(){const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});try{await FA.signInWithPopup(p)}catch(e){const c=e&&e.code||'';if(c==='auth/popup-blocked'||c==='auth/operation-not-supported-in-this-environment')FA.signInWithRedirect(p);else if(c!=='auth/popup-closed-by-user'&&c!=='auth/cancelled-popup-request')alert('Sign-in failed: '+(e.message||c))}}
+function fbBanner(){const on=navigator.onLine,em=fbUser&&fbUser.email||'';return `<div class="mu" style="font-size:12px;margin:-4px 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${!on?'#e5a50a':fbPend?'#e5a50a':'var(--gr)'}"></span>${!on?'<b style="font-weight:500;color:#e5a50a">Offline</b> · entries are saved on this device and upload when the internet is back'+(fbPend?' · <b style="font-weight:500">waiting to upload</b>':''):fbPend?'Uploading…':'Online · saved'}${em?' · '+esc(em):''}${typeof gBanner==='function'?gBanner():''}</div>`}
+function updFsb(){const b=document.getElementById('fsb');if(b)b.innerHTML=fbBanner()}
+window.addEventListener('online',updFsb);window.addEventListener('offline',updFsb);
+window.addEventListener('beforeunload',e=>{if(fbPend&&!navigator.onLine){e.preventDefault();e.returnValue=''}});
+function fbCard(){return `<h2>Account</h2><div class="cd"><div class="mu" style="margin-bottom:8px">Signed in as <b style="font-weight:500;color:var(--tx)">${esc(fbUser&&fbUser.email||'')}</b>. Data is kept online in Firebase and on this device, so the app also works without internet.</div><button class="btn s" data-a="fbout">Sign out</button></div>`}
+function fbImportHint(){if(!fbReady||D.cust.length||D.lines.length||D.items.length)return'';return `<div class="cd" style="border:1.5px solid var(--gr)"><b style="font-weight:500">First time here: bring in your data</b><div class="mu" style="margin:4px 0 8px">Open <b style="font-weight:500;color:var(--tx)">Settings → Full backup and restore</b> and pick <b style="font-weight:500;color:var(--tx)">United_Enterprises_latest_backup.json</b> from your Backup folder (or a Full backup Excel file). Everything is uploaded once and then shows on every device.</div><button class="btn" data-a="fbgo">Open restore</button></div>`}
