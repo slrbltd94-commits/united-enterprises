@@ -7,7 +7,7 @@ def rep(a,b,n=1):
     global s
     assert s.count(a)==n,(s.count(a),a[:80]);s=s.replace(a,b)
 ver=time.strftime('%Y%m%d%H%M%S')
-rep('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&display=swap">','<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f1a1c"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">')
+rep('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&display=swap">','<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f1a1c"><link rel="apple-touch-icon" href="ue-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">')
 rep('<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>','<script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-firestore-compat.js"></script><script src="lib/jspdf.umd.min.js"></script>')
 rep('<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>','<script src="lib/jspdf.plugin.autotable.min.js"></script>')
 rep('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>','<script src="lib/xlsx.full.min.js"></script>')
