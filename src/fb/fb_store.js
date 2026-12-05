@@ -7,7 +7,9 @@ const CACHE={},REC={};
 function hs(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h}
 const RK=r=>r&&typeof r==='object'&&(r.id||r.grp)?String(r.id||r.grp):'h'+(hs(JSON.stringify(r))>>>0);
 const DOCID=(k,id)=>(k+'__'+id).replace(/[\/\s.#$\[\]]/g,'_').slice(0,600);
-const persist=k=>{if(!fbUser||!fbReady||!(k in D))return;const A=D[k]||[],M=REC[k]||(REC[k]=new Map()),used=new Set(),ids=A.map(r=>{let id=DOCID(k,k==='meta'?'0':RK(r)),b=id,n=2;while(used.has(id))id=b+'~'+(n++);used.add(id);return id}),os=ids.map(id=>{const m=M.get(id);return m?m.o:null});
+const ADMIN_EMAIL='slrbltd94@gmail.com';let fbAcc=null;
+function fbAccessSync(){try{if(!fbUser||(fbUser.email||'').toLowerCase()!==ADMIN_EMAIL)return;const em=[...new Set(USERS().map(u=>(u.email||'').toLowerCase()).filter(Boolean))].sort(),j=JSON.stringify(em);if(j===fbAcc)return;fbAcc=j;FDB.collection('access').doc('list').set({emails:em}).catch(()=>{fbAcc=null})}catch(e){}}
+const persist=k=>{if(!fbUser||!fbReady||!(k in D))return;if(k==='meta')fbAccessSync();const A=D[k]||[],M=REC[k]||(REC[k]=new Map()),used=new Set(),ids=A.map(r=>{let id=DOCID(k,k==='meta'?'0':RK(r)),b=id,n=2;while(used.has(id))id=b+'~'+(n++);used.add(id);return id}),os=ids.map(id=>{const m=M.get(id);return m?m.o:null});
 for(let i=0;i<A.length;i++){if(os[i]!=null)continue;let j=i;while(j<A.length&&os[j]==null)j++;const p=i>0?os[i-1]:null,nx=j<A.length?os[j]:null,c=j-i;for(let t=0;t<c;t++)os[i+t]=p==null&&nx==null?t+1:nx==null?p+1+t:p==null?nx-c+t:p+(nx-p)*(t+1)/(c+1);i=j-1}
 const ops=[];A.forEach((r,i)=>{const j=JSON.stringify(r),h=hs(j),m=M.get(ids[i]);if(j.length>900000){alert('One '+k+' record is too large to save online.');return}if(!m||m.h!==h||m.o!==os[i]){ops.push([ids[i],{k,o:os[i],j}]);M.set(ids[i],{o:os[i],h})}});
 [...M.keys()].forEach(id=>{if(!used.has(id)){ops.push([id,null]);M.delete(id)}});
@@ -17,11 +19,11 @@ K.forEach(k=>{if(!(k in D))return;const arr=[...(CACHE[k]||new Map()).entries()]
 const tms=x=>x&&x.t&&x.t.toMillis?x.t.toMillis():0;
 function fbPendCheck(){fbPend=true;updFsb();FDB.waitForPendingWrites().then(()=>{fbPend=false;updFsb()}).catch(()=>{})}
 async function fbListen(){if(fbStop){fbStop();fbStop=null}fbReady=false;fbErr='';let maxT=0;
-try{const qs=await FDB.collection('recs').get({source:'cache'});const L=[];qs.forEach(d=>{const x=d.data();L.push([d.id,x]);maxT=Math.max(maxT,tms(x))});fbApplyDocs(L);if(L.length){fbReady=true;try{migPk()}catch(e){}render();gStart()}}catch(e){}
+try{const qs=await FDB.collection('recs').get({source:'cache'});const L=[];qs.forEach(d=>{const x=d.data();L.push([d.id,x]);maxT=Math.max(maxT,tms(x))});fbApplyDocs(L);if(L.length){fbReady=true;try{migPk()}catch(e){}render();gStart();fbAccessSync()}}catch(e){}
 if(!fbReady)fbScreen('Loading your data…');fbPendCheck();
 const since=firebase.firestore.Timestamp.fromMillis(Math.max(0,maxT-120000));
 fbStop=FDB.collection('recs').where('t','>',since).onSnapshot(qs=>{const L=qs.docChanges().filter(c=>c.type!=='removed').map(c=>[c.doc.id,c.doc.data()]);const ch=fbApplyDocs(L);
-if(!fbReady){if(!qs.metadata.fromCache){fbReady=true;try{migPk()}catch(e){}render();gStart()}return}
+if(!fbReady){if(!qs.metadata.fromCache){fbReady=true;try{migPk()}catch(e){}render();gStart();fbAccessSync()}return}
 if(ch){if(/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName||'')||!$('#pd').hidden)dirty=true;else{const y=window.scrollY;render();window.scrollTo(0,y)}}else updFsb()},e=>{fbErr=e&&e.code||String(e);fbScreen()})}
 function fbScreen(msg){const u=fbUser;$('#app').innerHTML=`<div style="max-width:380px;margin:12vh auto 0" class="cd"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><img src="${LOGO}" alt="United Enterprises logo" style="width:46px;height:46px;object-fit:contain;background:#fff;border-radius:10px;padding:3px"><div><b style="font-weight:500;font-size:17px">United Enterprises & Co.</b><div class="mu" style="font-size:12px">Ledger, stock and invoices</div></div></div>${
 fbErr==='permission-denied'?`<div class="bn">${esc(u&&u.email||'This account')} does not have access to this data. Sign in with the business Google account.</div><button class="btn" style="width:100%;margin-top:10px" data-a="fbout">Use another Google account</button>`:
