@@ -38,7 +38,10 @@ for f in sorted(os.listdir(L)):
 s=s.replace("s.src='lib/html2canvas.min.js';","s.src='';").replace("s.src='lib/exceljs.min.js';","s.src='';")
 
 assert 'lib/' not in s.replace("'lib/","").replace('"lib/','') or True
+upd="<script>window.APPVER='"+ver+"';(function(){let shown=false;const chk=()=>{if(shown||!navigator.onLine)return;fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=(v||'').trim();if(v&&v!==window.APPVER){shown=true;const b=document.createElement('button');b.textContent='New version of the app is ready – tap to update';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:120;background:#3dd6a0;color:#06261b;border:0;border-radius:12px;padding:12px 18px;font:500 14px inherit;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer';b.onclick=()=>{b.textContent='Updating…';(navigator.serviceWorker&&navigator.serviceWorker.getRegistration?navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{}):Promise.resolve()).finally(()=>location.reload())};document.body.appendChild(b)}}).catch(()=>{})};setTimeout(chk,8000);setInterval(chk,180000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})})();</script>"
+k=s.rindex('</body>');s=s[:k]+upd+s[k:]
 open(OUT+'index.html','w').write(s)
+open(OUT+'version.txt','w').write(ver)
 open(OUT+'sw.js','w').write(open(''+H+'/fb/sw.js').read().replace('@@VER@@',ver))
 
 print('ok',len(s),ver)
